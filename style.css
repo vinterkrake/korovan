@@ -187,3 +187,42 @@ dialog::backdrop{background:#130f20bb}
 #loot:before{left:0;top:30%}
 #loot:after{right:8%;top:0}
 @keyframes bounce{to{bottom:2%}}
+.stat{position:relative}
+.pop{pointer-events:none;position:absolute;right:-.55em;top:70%;font:bold 1.18em Verdana,sans-serif;text-shadow:2px 2px var(--ink),-2px -2px var(--ink),2px -2px var(--ink),-2px 2px var(--ink);animation:pop 1.3s steps(16) forwards}
+.pop:not(.loss){color:var(--green)}
+@keyframes pop{0%{transform:translateY(8px)}20%,76%{transform:translateY(-10px)}100%{transform:translateY(-24px);visibility:hidden}}
+@media(max-width:560px){
+  #world{width:140%;left:-20%}
+  #scene{height:54vw}
+  #bubble{padding:.4em .6em .5em}
+}
+.won .actions,.lost .actions{gap:.7em}
+@media(max-width:1100px){
+  .won .action,.lost .action{flex:1;padding:.7em .25em}
+}
+@media(orientation:landscape) and (max-height:500px){
+  body{align-items:start;font-size:14px}
+  main{display:block;height:auto;max-width:max(562px,calc(322svh - 674px))}
+  header{height:49px;padding:0 1.2%;flex-wrap:nowrap}
+  h1{font-size:20px}
+  .square{width:31px}
+  #speed{font-size:17px}
+  #stats{order:0;flex-basis:auto;justify-content:space-around}
+  .stat .icon{width:1.65em;height:1.65em}
+  .stat small{display:none}
+  .value{font-size:16px}
+  #route{font-size:13px;padding:.25em .55em .4em}
+  #bubble{max-width:49%;font-size:12px;padding:.32em .5em .45em}
+  #scene,#scene.ambush{height:max(172px,calc(100svh - 209px))}
+  #scene #world{left:0;width:100%}
+  #desk{grid-template-columns:1fr;gap:12px;padding:9px}
+  #event{gap:.45em;padding:12px}
+  #event .intro{align-items:center}
+  #event h2{font-size:20px}
+  #event .intro p{margin-top:.12em;font-size:13px}
+  .illustration{width:3em}
+  .choice{min-height:0;padding:.4em;font-size:13px}
+  .choice .icon{width:2em;height:2em}
+  .timer{line-height:1}
+  #journal{min-height:160px}
+}

@@ -113,6 +113,15 @@ async function run() {
     if (party) party(scene, state);
     const merged = pixels(scene);
     check(merged.every((p,i) => p === (fg?.frame[i] || bg?.frame[i] || 0)), name + ' — расхождение слоёв');
+    if(land && party && !time){
+      const {flash,drawEffects}=await import('../art/effects.js');
+      for(const kind of ['hit','damage','won']){
+        flash(kind,0);
+        drawEffects(scene,{time:kind==='won'?1:.3});
+        inspect(scene,'Эффект '+kind,colors,false);
+      }
+      scene.putImageData(new ImageData(new Uint8ClampedArray(merged.buffer),width,height),0,0);
+    }
     const preview = surface();
     preview.drawImage(scene.canvas, 0, 0);
     document.body.append(name + ' • ' + Math.round(progress * 100) + '% • ' +

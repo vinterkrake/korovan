@@ -1,5 +1,6 @@
 import {drawLand} from '../art/land.js'
 import {drawParty} from '../art/party.js'
+import {flash,drawEffects} from '../art/effects.js'
 import {icon} from '../art/icons.js'
 import {stats,names,create,current,choose,allowed,tick,fire,aim,delta,secret,target,roadside,collect} from './game.js'
 import {unlock,music,cue} from './audio.js'
@@ -9,17 +10,18 @@ const dialog=document.querySelector('dialog')
 const ctx=$('world').getContext('2d',{alpha:false})
 ctx.imageSmoothingEnabled=false
 const key='korovan-1'
-let g=create(),speed=1,sound=true,clock=0,saveTime=0,danger=false
+let g=create(),best=0,speed=1,sound=true,clock=0,saveTime=0,danger=false
 try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(saved?.game?.deck && Array.isArray(saved.game.log)){
     g=saved.game
+    best=Number(saved.best)||0
     speed=saved.speed
     sound=saved.sound
   }
 }catch{}
 function save(){
-  try{localStorage.setItem(key,JSON.stringify({game:g,speed,sound}))}catch{}
+  try{localStorage.setItem(key,JSON.stringify({game:g,speed,sound,best}))}catch{}
 }
 
 $('logo').insertAdjacentHTML('afterbegin',icon('wagon'))
@@ -72,9 +74,27 @@ const countdown='<div class="timer" id="timer"><div class="bar"><div id="timeBar
 function render(chime=false){
   const area=$('event')
   const card=current(g)
+  if(chime){
+    if(g.phase==='won') flash('won',clock)
+    else if(danger && (g.phase==='travel'||g.phase==='lost')){
+      const d=g.result.changes
+      flash(d.cargo?'damage':d.gold>0?'hit':'block',clock)
+    }
+  }
   danger=!!card?.danger && ['event','aim'].includes(g.phase)
   $('scene').classList.toggle('ambush',danger)
   updateStock()
+  if(chime&&g.phase==='travel'){
+    for(const [i,k] of Object.keys(stats).entries()){
+      const v=g.result.changes[k]
+      if(!v) continue
+      const tag=document.createElement('span')
+      tag.className='pop'+(v<0?' loss':'')
+      tag.textContent=(v>0?'+':'')+v
+      $('stats').children[i].appendChild(tag)
+      tag.onanimationend=()=>tag.remove()
+    }
+  }
   area.className='panel '+g.phase+(danger?' danger':'')
   if(g.phase==='event'){
     area.innerHTML=intro(card.icon,card.title,card.description)+(g.step?countdown:'')+'<div class="actions">'+card.options.map(button).join('')+'</div>'
@@ -87,7 +107,8 @@ function render(chime=false){
   } else {
     const won=g.phase==='won'
     const score=g.cargo*100+g.guard*10+g.gold*2+g.food
-    area.innerHTML=intro(won?'castle':'swords',won?'Добро пожаловать в Медногорск!':'Корован ограблен!',won?'Груз доставлен ('+g.cargo+' из 6). Гильдия оценила поход в '+score+' б.':'Разбойники унесли последний сундук. Пройдено '+g.km+' в. из 120.')+'<div class="actions"><button class="action" id="new">Новый поход</button><button class="action" id="history">Итоги пути</button></div>'
+    if(won) best=Math.max(score,best)
+    area.innerHTML=intro(won?'castle':'swords',won?'Добро пожаловать в Медногорск!':'Корован ограблен!',won?'Груз доставлен ('+g.cargo+' из 6). Счёт — '+score+'. Рекорд — '+best+'.':'Разбойники унесли последний сундук. Пройдено '+g.km+' в. из 120.')+'<div class="actions"><button class="action" id="new">Новый поход</button><button class="action" id="retry">Тот же путь</button><button class="action" id="history">Итоги пути</button></div>'
   }
   if(g.phase==='aim'){
     const {center,radius}=target(g)
@@ -114,7 +135,8 @@ function updateMeters(){
   if($('timer')){
     $('timer').classList.toggle('urgent',g.left<=5)
     $('timeBar').style.width=100*g.left/g.duration+'%'
-    $('remaining').textContent=Math.ceil(g.left)+' с'
+    const seconds=Math.ceil(g.left)+' с'
+    if($('remaining').textContent!==seconds) $('remaining').textContent=seconds
   }
   if($('pointer')) $('pointer').style.left=aim(g)+'%'
   if($('miles')){
@@ -141,9 +163,10 @@ function modal(id){
   if(!dialog.open) dialog.showModal()
 }
 let horses=0,logos=0
-function restart(){
-  g=create()
+function restart(seed){
+  g=create(seed)
   horses=logos=clock=0
+  flash(null,0)
   dialog.close()
   render(true)
 }
@@ -163,6 +186,7 @@ document.addEventListener('click',e=>{
     case 'history':case 'expand':return modal('history')
     case 'close':case 'resume':return dialog.close()
     case 'new':return restart()
+    case 'retry':return restart(g.seed)
     case 'speed':speed=speed===1?2:1;break
     case 'audio':sound=!sound;unlock(sound);break
     default:
@@ -206,7 +230,9 @@ function frame(now){
   last=now
   if(!dialog.open&&!document.hidden){
     const before=g.phase
+    const seconds=Math.ceil(g.left)
     tick(g,dt,speed)
+    if(seconds>1&&seconds<=4&&Math.ceil(g.left)<seconds&&before===g.phase) cue('tick')
     if(before!==g.phase) render(true)
     const moving=g.phase==='travel'
     clock+=dt*(moving?speed:1)
@@ -214,13 +240,14 @@ function frame(now){
     if(moving){
       const distance=g.km-g.result.km
       const crossed=m=>distance>m && distance-dt*speed<=m
-      if(crossed(2)&&g.step===0) say(0,'В траве блестит! Жми на монету!')
+      if(crossed(2)&&g.step===0&&roadside(g)) say(0,'В траве блестит! Жми на монету!')
       if(crossed(6)&&!roadside(g)) say(...g.smallTalk[(g.step+4)%12])
     }
     if(now-drawn>=32){
       const s={time:clock,moving,scroll:g.km*25,progress:g.km/120,danger}
       drawLand(ctx,s)
       drawParty(ctx,s)
+      drawEffects(ctx,s)
       drawn=now
       updateMeters()
     }else if(g.phase==='aim') updateMeters()

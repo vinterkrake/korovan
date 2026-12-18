@@ -43,6 +43,7 @@ with Browser() as b:
     check('wide',1440,900)
     check('laptop')
     check('phone',375,730)
+    check('horizontal',812,375)
     b.resize(1366,768)
     click('[data-choice="0"]')
     click('#speed')
@@ -84,7 +85,13 @@ with Browser() as b:
     click('#history')
     assert b.js("document.querySelectorAll('dialog .row').length")>=19
     click('#close')
+    won=snapshot()
+    click('#retry')
+    assert snapshot()['deck']==won['deck'] and snapshot()['km']==0
+    click('#pause')
+    click('#reset')
     click('#new')
+    assert snapshot()['seed']!=won['seed']
     click('.choice')
     for i in range(11):
         step(25)
@@ -96,3 +103,17 @@ with Browser() as b:
         time.sleep(.8)
         print(b.js("document.body.innerText"))
         assert b.js("document.body.dataset.status")=='pass'
+    from browser import ROOT
+    if (ROOT/'korovan.html').is_file():
+        b.call('Page.navigate',url=(ROOT/'korovan.html').as_uri())
+        time.sleep(.5)
+        step(.1)
+        assert b.js("document.querySelectorAll('.choice').length===3")
+        assert b.js("document.fonts.check('24px Korovan')")
+        click('.choice')
+        step(3)
+        click('#loot')
+        assert 'Нашли пару монет' in b.js('document.body.innerText')
+        step(7.1)
+        assert b.js("document.getElementById('timer')!==null")
+        print('Offline page passed')

@@ -36,6 +36,6 @@ export function music(moving,danger,speed){
   next=ctx.currentTime+(danger?.24:.31)
 }
 export function cue(id){
-  const notes={won:[60,64,67,72,76,79],lost:[52,51,47,40],raid:[42,43,42],travel:[67,72],event:[76,71],aim:[59,66],secret:[76,83,88]}
+  const notes={tick:[84],won:[60,64,67,72,76,79],lost:[52,51,47,40],raid:[42,43,42],travel:[67,72],event:[76,71],aim:[59,66],secret:[76,83,88]}
   ;(notes[id]||[77]).forEach((n,i)=>note(n,.4,.09,i*.11))
 }
