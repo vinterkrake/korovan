@@ -23,7 +23,7 @@ export function create(seed=Date.now()){
   const rand=()=> (n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296
   const bag=shuffle(['merchant','bridge','apple','cook','fair','hunt','toll','dog'],rand)
   const story=rand()<.5?'boy':'shrine'
-  const deck=['start',bag.pop(),'raid',story,'fork','route','raid',bag.pop(),'return','raid',bag.pop(),story==='boy'?'camp':bag.pop(),'raid']
+  const deck=['start',bag.pop(),'raid',story,'fork','route','raid',bag.pop(),'return','raid',bag.pop(),bag.pop(),'raid']
   return {seed,deck,smallTalk:shuffle([...chatter],rand),step:0,km:0,phase:'event',left:0,
     cargo:6,guard:3,food:6,gold:8,flags:{},log:[
       {km:0,icon:'cargo',text:'На повозку погрузили 6 сундуков.'},
@@ -34,7 +34,7 @@ export function current(g){
   const id=g.deck[g.step]
   if(!id) return null
   const card=cards[id==='route'?(g.route==='high'?'wolves':'market'):id](g)
-  if(!card.options.some(o=>allowed(g,o))) card.options.push({icon:'road',label:'Уехать',text:'Уехали с пустыми руками.',effect:{}})
+  if(!card.options.some(o=>allowed(g,o))) card.options.splice(2,1,{icon:'road',label:'Уехать',text:'Уехали с пустыми руками.',effect:{}})
   return card
 }
 export function allowed(g,o){
@@ -58,8 +58,14 @@ function apply(g,e,icon,text,title){
   g.log.unshift(entry)
   return entry
 }
+export function target(g){
+  const center=25+((g.seed%51)+g.step*19)%51
+  const radius=14-g.step/2
+  const rate=.82+g.step*.033
+  return {center,radius,rate}
+}
 export function aim(g){
-  return Math.abs((g.elapsed*.93)%2-1)*100
+  return Math.abs((g.elapsed*target(g).rate)%2-1)*100
 }
 export function choose(g,index){
   if(g.phase!=='event') return
@@ -82,7 +88,8 @@ export function fire(g){
   if(g.phase!=='aim') return
   const card=current(g)
   const o=card.options[g.index]
-  const hit=g.left>0 && Math.abs(aim(g)-50)<=12
+  const {center,radius}=target(g)
+  const hit=g.left>0 && Math.abs(aim(g)-center)<=radius
   resolve(g,{...o,effect:hit?o.shot.hit:o.shot.miss,text:hit?o.shot.yes:o.shot.no},card)
 }
 function resolve(g,o,card){
@@ -90,12 +97,18 @@ function resolve(g,o,card){
   g.phase='travel'
   g.left=0
   const d=g.result.changes
-  g.talk=d.cargo?[1,'Сундуки! Они забрали сундуки!']:
+  const reply={
+    page:[1,'Сиди тихо, ваше бочество.'],
+    wanted:[0,'Не стоило им доверять…'],
+    echo:[2,'Кажется, там кто-то чихнул.'],
+    dog:[1,'Сундук, ко мне! Нет, не тот!']
+  }
+  g.talk=reply[o.flag]??(d.cargo?[1,'Сундуки! Они забрали сундуки!']:
     d.guard<0?[2,'Ещё одна вмятина на память.']:
     d.food>0?[1,'Наконец-то поедим по-человечески!']:
     d.guard>0?[2,'Теперь нас с дороги не сдвинуть!']:
     d.gold>0?[0,'Люблю звон монет на рассвете.']:
-    card.danger?[2,'Чисто! Едем, пока не передумали.']:g.smallTalk[g.step%12]
+    card.danger?[2,'Чисто! Едем, пока не передумали.']:g.smallTalk[g.step%12])
   if(!g.cargo){
     g.phase='lost'
     g.talk=[1,'Хоть Булочку не увели…']
@@ -136,6 +149,29 @@ export function secret(g,id){
   }else{
     apply(g,{gold:3},'gold','Секретный фонд любителей буквы «о».')
     g.talk=[0,'Ко-ро-ван. Так и запиши.']
+  }
+  return true
+}
+
+// Objects in the grass travel with the foreground. Each can be taken once.
+const loot=['gold','food','guard','gold']
+export function roadside(g){
+  if(g.phase!=='travel'||g.step%3||g.step>=12||g.flags['find'+g.step]) return
+  const distance=g.km-stops[g.step]
+  if(distance<2||distance>=9) return
+  return {kind:loot[g.step/3],x:80-(distance-2)*25/5.6}
+}
+export function collect(g){
+  const item=roadside(g)
+  if(!item) return false
+  const amount=item.kind==='guard'?1:2
+  g.flags['find'+g.step]=true
+  const texts={guard:'В траве нашёлся целый щит!',food:'Корзинка с пирожками. Ещё тёплые!',gold:'Нашли пару монет в придорожной пыли.'}
+  apply(g,{[item.kind]:amount},item.kind,texts[item.kind])
+  g.talk=[0,'Хороший глаз, командир!']
+  if(Object.keys(g.flags).filter(k=>k.startsWith('find')).length===4){
+    apply(g,{gold:4},'gold','Тайная награда гильдии за все четыре находки!')
+    g.talk=[2,'Вам бы в королевские следопыты!']
   }
   return true
 }

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#21192e">
+<title>Корован — дорога в Медногорск</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="art/korovan.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header>
+  <h1 id="logo">Корован</h1>
+  <button id="stats" aria-label="Запасы и правила игры" title="Запасы и правила игры"></button>
+  <nav>
+    <button id="pause" class="square" title="Пауза (Пробел)" aria-label="Пауза"></button>
+    <button id="speed" class="square" title="Скорость в пути" aria-label="Скорость в пути">1×</button>
+    <button id="audio" class="square" title="Звук" aria-label="Звук"></button>
+  </nav>
+</header>
+<section id="scene" aria-label="Корован в пути">
+  <canvas width="560" height="200" id="world"></canvas>
+  <div id="route"><span id="from">Липоград</span><div class="track"><div id="progress"></div></div><span id="to">Медногорск</span><small id="distance"></small></div>
+  <button hidden id="loot" aria-label="Подобрать находку"></button>
+  <aside id="bubble"></aside>
+</section>
+<section id="desk">
+  <article class="panel" id="event"></article>
+  <section class="panel" id="journal">
+    <button id="expand" aria-label="Открыть весь журнал"></button>
+    <div id="latest"></div>
+  </section>
+</section>
+</main>
+<dialog><div class="panel"><button id="close" class="square" aria-label="Закрыть"></button><div id="modal"></div></div></dialog>
+<noscript>Для игры включите JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
