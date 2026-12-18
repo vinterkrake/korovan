@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Корован — проверка графики</title>
+<style>
+  body { margin: 1em auto; max-width: 1120px; font: 16px monospace; color: #fff1c9; background: #21192e }
+  canvas { display: block; width: 100%; image-rendering: pixelated }
+  #result { white-space: pre-wrap }
+  [data-status=fail] #result { color: #ff754b }
+</style>
+<body data-status="running">
+<pre id="result">Проверка графики…</pre>
+<script type="module">
+const result = document.querySelector('#result');
+const width = 560, height = 200;
+const failures = [], log = [];
+const check = (ok, description) => { if (!ok) failures.push(description) };
+
+function surface() {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  ctx.imageSmoothingEnabled = false;
+  return ctx;
+}
+
+function pixels(ctx) {
+  return new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+}
+
+// Отдельно проверяем непрозрачный фон и спрайты на пустом холсте.
+function inspect(ctx, name, colors, sprites) {
+  const frame = pixels(ctx);
+  let x0 = width, y0 = height, x1 = -1, y1 = -1, invalid = 0;
+  for (let i = 0; i < frame.length; i++) {
+    const pixel = frame[i];
+    if (sprites && !pixel) continue;
+    if (!colors.has(pixel)) invalid++;
+    x0 = Math.min(x0, i % width);
+    x1 = Math.max(x1, i % width);
+    y0 = Math.min(y0, Math.floor(i / width));
+    y1 = Math.max(y1, Math.floor(i / width));
+  }
+  check(!invalid, name + ' — полупрозрачные или посторонние пиксели: ' + invalid);
+  if (sprites) {
+    const box = 'x=' + x0 + '..' + x1 + ' y=' + y0 + '..' + y1;
+    log.push(name + ' • ' + box);
+    check(x0 > 0 && x1 < width - 1 && y0 > 30 && y1 < height - 1, name + ' — обрезка или перекрытие указателя');
+    check(y0 <= 105 && y1 >= 160 && y1 <= 180, name + ' — спрайты вне дороги или слишком малы');
+  }
+  return {frame, x0, x1};
+}
+
+async function run() {
+  const {P} = await import('../art/palette.js');
+  const colors = new Set(P.map(hex => {
+    const [r, g, b] = hex.slice(1).match(/../g).map(c => parseInt(c, 16));
+    return new Uint32Array(new Uint8Array([r, g, b, 255]).buffer)[0];
+  }));
+  check(P.length === 64 && colors.size === 64, 'Ожидались 64 разных цвета');
+
+  const layer = new URLSearchParams(location.search).get('layer');
+  const land = layer !== 'party' && (await import('../art/land.js')).drawLand;
+  const party = layer !== 'land' && (await import('../art/party.js')).drawParty;
+  if (layer !== 'party') check(typeof land === 'function', 'Нет функции drawLand');
+  if (layer !== 'land') check(typeof party === 'function', 'Нет функции drawParty');
+  if (failures.length) return;
+  const samples = [
+    // Время, движение, сдвиг, доля пути, налёт.
+    [0, false, 0, 0, false],
+    [18, true, 450, .25, false],
+    [18.173, true, 454.325, .25, false],
+    [34, false, 800, .5, true],
+    [35.63, false, 800, .5, true],
+    [63.3, true, 1300.75, .75, false],
+    [85, true, 1800, .96, true],
+    [100, false, 2000, 1, false],
+  ];
+  let movingLand, movingParty;
+  const scene = surface();
+  for (const [time, moving, scroll, progress, danger] of samples) {
+    const state = Object.freeze({time, moving, scroll, progress, danger});
+    const name = 't=' + time;
+    let bg, fg;
+    if (land) {
+      const ctx = surface();
+      land(ctx, state);
+      bg = inspect(ctx, name + ' фон', colors, false);
+      if (progress === .25) {
+        if (movingLand) check(bg.frame.some((p,i) => p !== movingLand[i]), 'Пейзаж неподвижен');
+        movingLand = bg.frame;
+      }
+    }
+    if (party) {
+      const ctx = surface();
+      party(ctx, state);
+      fg = inspect(ctx, name + ' отряд', colors, true);
+      if (!time) {
+        check(Math.abs((fg.x0 + fg.x1) / 2 - 280) <= 30, 'Отряд смещён от центра');
+        check(fg.x1 - fg.x0 >= 230 && fg.x1 - fg.x0 <= 340, 'Проверьте ширину отряда');
+      }
+      if (progress === .25) {
+        if (movingParty) check(fg.frame.some((p,i) => p !== movingParty[i]), 'Отряд неподвижен');
+        movingParty = fg.frame;
+      }
+    }
+    // Холст используется повторно, как в игровом цикле. Результат
+    // должен совпадать с наложением двух независимо проверенных кадров.
+    if (land) land(scene, state);
+    else scene.clearRect(0, 0, width, height);
+    if (party) party(scene, state);
+    const merged = pixels(scene);
+    check(merged.every((p,i) => p === (fg?.frame[i] || bg?.frame[i] || 0)), name + ' — расхождение слоёв');
+    const preview = surface();
+    preview.drawImage(scene.canvas, 0, 0);
+    document.body.append(name + ' • ' + Math.round(progress * 100) + '% • ' +
+      (danger ? 'налёт' : moving ? 'в пути' : 'стоянка') + ' • ' +
+      'цветов с учётом фона ' + new Set(merged).size, preview.canvas);
+  }
+}
+
+try {
+  await run();
+} catch (error) {
+  failures.push(error.stack || String(error));
+}
+document.body.dataset.status = failures.length ? 'fail' : 'pass';
+result.textContent = [document.body.dataset.status, ...failures, ...log].join('\n');
+</script>
+</body>
+</html>

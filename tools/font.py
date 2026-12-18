@@ -41,13 +41,25 @@ for ch,mask in {'.notdef':'0',**letters}.items():
     name=ch if len(ch)>1 else 'uni%04X'%ord(ch)
     if len(ch)==1: cmap[ord(ch)]=name
     pen=TTGlyphPen(None)
+    # Remove edges shared by adjacent pixels, then trace the outlines.
+    edges=set()
     for row in rows:
         for x in range(width):
             if row & (1 << (width-x-1)):
-                for i,j in [(0,-1),(0,0),(1,0),(1,-1)]:
-                    (pen.moveTo if i==0 and j==-1 else pen.lineTo)(((x+i)*100,(y+j)*100))
-                pen.closePath()
+                corners=[(x,y-1),(x,y),(x+1,y),(x+1,y-1)]
+                for a,b in zip(corners,corners[1:]+corners[:1]):
+                    if (b,a) in edges: edges.remove((b,a))
+                    else: edges.add((a,b))
         y-=1
+    while edges:
+        start,b=min(edges)
+        pen.moveTo(tuple(i*100 for i in start))
+        edges.remove((start,b))
+        while b!=start:
+            pen.lineTo(tuple(i*100 for i in b))
+            a,b=min(e for e in edges if e[0]==b)
+            edges.remove((a,b))
+        pen.closePath()
     glyphs[name]=pen.glyph()
     widths[name]=((width+1)*100,0)
 fb=FontBuilder(1200,isTTF=True)
