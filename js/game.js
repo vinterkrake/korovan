@@ -1,0 +1,141 @@
+import {cards} from './deck.js'
+
+export const stats={cargo:'Груз',guard:'Защита',food:'Еда',gold:'Золото'}
+export const names=['Ива','Фома','Бран']
+const stops=[0,10,20,30,40,50,60,70,80,90,100,110,115,120]
+const chatter=[
+  [0,'Тихо. Даже у комаров засада.'],[1,'Кто скрипит, я или колесо?'],
+  [2,'Клянусь, этот дуб нас преследует.'],[0,'За холмом будто дымок…'],
+  [2,'Корован грабить? Пусть попробуют!'],[1,'Но, Булочка! В городе овёс!'],
+  [0,'Я бы тут поставила засаду.'],[2,'Если что, я прикрою спину.'],
+  [1,'На постоялом дворе я первый в баню!'],[2,'Мой шлем ещё и котелок.'],
+  [0,'Ветер в спину. Люблю так стрелять.'],[1,'Колёса круглые, а жизнь чудная.']
+]
+function shuffle(a,rand){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(rand()*(i+1))
+    ;[a[i],a[j]]=[a[j],a[i]]
+  }
+  return a
+}
+export function create(seed=Date.now()){
+  let n=seed>>>0
+  const rand=()=> (n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296
+  const bag=shuffle(['merchant','bridge','apple','cook','fair','hunt','toll','dog'],rand)
+  const story=rand()<.5?'boy':'shrine'
+  const deck=['start',bag.pop(),'raid',story,'fork','route','raid',bag.pop(),'return','raid',bag.pop(),story==='boy'?'camp':bag.pop(),'raid']
+  return {seed,deck,smallTalk:shuffle([...chatter],rand),step:0,km:0,phase:'event',left:0,
+    cargo:6,guard:3,food:6,gold:8,flags:{},log:[
+      {km:0,icon:'cargo',text:'На повозку погрузили 6 сундуков.'},
+      {km:0,icon:'flag',text:'Ива, Фома и Бран вступили в отряд.'}
+    ],talk:cards.start().talk}
+}
+export function current(g){
+  const id=g.deck[g.step]
+  if(!id) return null
+  const card=cards[id==='route'?(g.route==='high'?'wolves':'market'):id](g)
+  if(!card.options.some(o=>allowed(g,o))) card.options.push({icon:'road',label:'Уехать',text:'Уехали с пустыми руками.',effect:{}})
+  return card
+}
+export function allowed(g,o){
+  return [o.effect,o.shot?.miss].every(e=>Object.keys(stats).every(k=>g[k]+(e?.[k]||0)>=0))
+}
+export function delta(g,e){
+  const out={}
+  for(const k in stats){
+    let d=e[k]||0
+    if(k==='guard') d-=e.damage||0
+    if(k==='cargo') d-=Math.max(0,(e.damage||0)-g.guard)
+    if(d && g[k]+d>=0) out[k]=d
+    else if(d<0 && g[k]) out[k]=-g[k]
+  }
+  return out
+}
+function apply(g,e,icon,text,title){
+  const changes=delta(g,e)
+  for(const k in changes) g[k]+=changes[k]
+  const entry={km:Math.floor(g.km),icon,text,title,changes}
+  g.log.unshift(entry)
+  return entry
+}
+export function aim(g){
+  return Math.abs((g.elapsed*.93)%2-1)*100
+}
+export function choose(g,index){
+  if(g.phase!=='event') return
+  const card=current(g)
+  const o=index===-1?card.late:card.options[index]
+  if(!o || (index!==-1&&!allowed(g,o))) return
+  if(o.shot){
+    g.phase='aim'
+    g.index=index
+    g.elapsed=0
+    g.left=g.duration=6
+    g.talk=[0,'Жми, когда метка в зелёной зоне!']
+    return
+  }
+  if(o.route) g.route=o.route
+  if(o.flag) g.flags[o.flag]=true
+  resolve(g,o,card)
+}
+export function fire(g){
+  if(g.phase!=='aim') return
+  const card=current(g)
+  const o=card.options[g.index]
+  const hit=g.left>0 && Math.abs(aim(g)-50)<=12
+  resolve(g,{...o,effect:hit?o.shot.hit:o.shot.miss,text:hit?o.shot.yes:o.shot.no},card)
+}
+function resolve(g,o,card){
+  g.result=apply(g,o.effect,o.icon,o.text,card.title+' · '+o.label)
+  g.phase='travel'
+  g.left=0
+  const d=g.result.changes
+  g.talk=d.cargo?[1,'Сундуки! Они забрали сундуки!']:
+    d.guard<0?[2,'Ещё одна вмятина на память.']:
+    d.food>0?[1,'Наконец-то поедим по-человечески!']:
+    d.guard>0?[2,'Теперь нас с дороги не сдвинуть!']:
+    d.gold>0?[0,'Люблю звон монет на рассвете.']:
+    card.danger?[2,'Чисто! Едем, пока не передумали.']:g.smallTalk[g.step%12]
+  if(!g.cargo){
+    g.phase='lost'
+    g.talk=[1,'Хоть Булочку не увели…']
+  }
+}
+export function tick(g,dt,speed=1){
+  if(g.phase==='travel'){
+    const end=stops[g.step+1]
+    g.km=Math.min(end,g.km+dt*speed)
+    if(g.km<end) return
+    g.step++
+    if(end===120){
+      g.phase='won'
+      g.talk=[2,'Слышите? Это в нашу честь!']
+      apply(g,{},'flag','Корован добрался до Медногорска!')
+      return
+    }
+    if(end%20===0){
+      const hungry=g.food<2
+      apply(g,{food:-2,guard:hungry?-2:0},hungry?'guard':'food',hungry?'Еды не хватило. Охрана ослабла.':'Привал. Отряд пообедал.')
+    }
+    g.phase='event'
+    const c=current(g)
+    g.left=g.duration=c.danger?14:18
+    g.talk=c.talk
+  } else if(g.phase==='aim'||(g.phase==='event'&&g.step)){
+    if(g.phase==='aim') g.elapsed+=dt
+    g.left=Math.max(0,g.left-dt)
+    if(!g.left) g.phase==='aim'?fire(g):choose(g,-1)
+  }
+}
+export function secret(g,id){
+  if(g.flags[id]||g.phase!=='travel') return false
+  g.flags[id]=true
+  if(id==='horse'){
+    apply(g,{food:2},'food','Тайник Булочки! Под седлом нашлись пирожки.')
+    g.talk=[1,'А я думал, куда делся завтрак…']
+  }else{
+    apply(g,{gold:3},'gold','Секретный фонд любителей буквы «о».')
+    g.talk=[0,'Ко-ро-ван. Так и запиши.']
+  }
+  return true
+}
