@@ -205,6 +205,9 @@ dialog::backdrop{background:#130f20bb}
   #scene{height:54vw}
   #bubble{padding:.4em .6em .5em}
 }
+@media(max-width:370px){
+  #bubble{font-size:12px;line-height:1.15;padding:.3em .45em .4em}
+}
 .won .actions,.lost .actions{gap:.7em}
 @media(max-width:1100px){
   .won .action,.lost .action{flex:1;padding:.7em .25em}
@@ -221,7 +224,7 @@ dialog::backdrop{background:#130f20bb}
   .stat small{display:none}
   .value{font-size:16px}
   #route{font-size:13px;padding:.25em .55em .4em}
-  #bubble{max-width:49%;font-size:12px;padding:.32em .5em .45em}
+  #bubble{max-width:49%;font-size:12px;line-height:1.15;padding:.25em .5em .3em}
   #scene,#scene.ambush{height:max(172px,calc(100svh - 209px))}
   #scene #world{left:0;width:100%}
   #desk{grid-template-columns:1fr;gap:12px;padding:9px}
@@ -2007,13 +2010,13 @@ function event(title,icon,description,talk,options,late=skip('Время выш�
 }
 
 const cards = {
-  start: () => event('У ворот Липограда','map','Доведите корован до Медногорска и сберегите груз. Что возьмём в дорогу за счёт гильдии?', [1,'Ну что, командир, в путь?'],[
-    option('guard','Взять щиты',{guard:2},'Бран раздал щиты. Корован вышел из Липограда.'),
-    option('food','Взять еду',{food:4},'Фома спрятал окорока под сиденьем. В путь!'),
+  start: ({names:[,driver,guard]}) => event('У ворот Липограда','map','Доведите корован до Медногорска и сберегите груз. Что возьмём в дорогу за счёт гильдии?', [1,'Ну что, командир, в путь?'],[
+    option('guard','Взять щиты',{guard:2},`${guard} раздал щиты. Корован вышел из Липограда.`),
+    option('food','Взять еду',{food:4},`${driver} спрятал окорока под сиденьем. В путь!`),
     option('gold','Взять золото',{gold:6},'Кошель потяжелел. За воротами уже ждёт дорога.')
   ]),
-  fork: () => event('Развилка','map','На перевале следы волков. В низине берут пошлину, зато есть рынок. Куда сворачиваем?', [0,'Волки хоть сдачу не обсчитают.'],[
-    option('mountain','Перевал',{},'Ива ведёт нас через перевал.',{route:'high',hint:'Опасность и клад'}),
+  fork: ({names:[archer]}) => event('Развилка','map','На перевале следы волков. В низине берут пошлину, зато есть рынок. Куда сворачиваем?', [0,'Волки хоть сдачу не обсчитают.'],[
+    option('mountain','Перевал',{},`${archer} ведёт нас через перевал.`,{route:'high',hint:'Опасность и клад'}),
     option('gold','Низина',{gold:-3},'Стражник пропустил нас в долину торговцев.',{route:'low',hint:'−3 золота · рынок'})
   ],option('road','Наугад',{},'Кобыла сама свернула в горы.',{route:'high'})),
   wolves: () => event('Волчья тропа','wolf','Стая стережёт вход в пещеру контрабандистов. На камнях блестят монеты.', [2,'Добычу они всё равно не тратят!'],[
@@ -2021,10 +2024,10 @@ const cards = {
     shot('Спугнуть',{gold:9},{guard:-3},'Стая разбежалась. Клад наш!','Стая изодрала кожаные щиты.'),
     skip('Обойти')
   ],option('wolf','Время вышло',{guard:-2},'Волки изгрызли упряжь и щиты.')),
-  market: () => event('Рынок в низине','gold','На прилавке одинокий щит. За прилавком кузнец, готовый работать за еду.',[2,'Я бы и два взял. Для симметрии.'],[
+  market: ({names:[,driver]}) => event('Рынок в низине','gold','На прилавке одинокий щит. За прилавком кузнец, готовый работать за еду.',[2,'Я бы и два взял. Для симметрии.'],[
     option('guard','Нанять кузнеца',{food:-2,guard:4},'Кузнец за обед укрепил весь борт.'),
     option('guard','Купить щит',{gold:-2,guard:3},'Щит удался на славу.'),
-    option('food','Купить еду',{gold:-1,food:4},'Фома выторговал целый мешок еды.')
+    option('food','Купить еду',{gold:-1,food:4},`${driver} выторговал целый мешок еды.`)
   ]),
   boy: () => event('Беглый паж','flag','У обочины мальчишка в гербовой накидке. Просит довезти его до заставы. За ним погоня!', [1,'У меня как раз место на козлах.'],[
     option('food','Спрятать пажа',{food:-2},'Паж затаился в бочке из-под яблок.',{flag:'page'}),
@@ -2048,14 +2051,14 @@ const cards = {
     : g.flags.echo ? event('Эхо вернулось','gold','Из придорожной канавы выбрался крошечный гном. Он обещал вернуть долг с процентами.',[0,'Вот это я понимаю, проценты!'],[
       option('gold','Забрать долг',{gold:9},'За одну монету гном отдал девять.'),
       option('guard','Заказать броню',{guard:5},'Гном выковал броню из старой кастрюли.')
-    ]) : cards.camp(),
-  camp: () => event('Полевой лагерь','fire','Бран предлагает укрепить повозку. На полный ремонт нужны гвозди и горячий ужин.',[2,'Умел бы я ещё варить суп…'],[
+    ]) : cards.camp(g),
+  camp: ({names:[,,guard]}) => event('Полевой лагерь','fire',`${guard} предлагает укрепить повозку. На полный ремонт нужны гвозди и горячий ужин.`,[2,'Умел бы я ещё варить суп…'],[
     option('guard','Укрепить борт',{gold:-3,food:-2,guard:5},'Теперь и тараном не пробить. Почти.'),
     option('food','Сварить суп',{food:3},'Хватит и на завтрашний день.'),
-    option('guard','Подлатать',{guard:1},'Бран залатал дыру собственной сковородой.')
+    option('guard','Подлатать',{guard:1},`${guard} залатал дыру собственной сковородой.`)
   ]),
-  merchant: () => event('Меняла в кустах','gold','Торговец бежит следом и сбивает цену с каждым шагом. Последнее предложение!', [1,'А на третьем круге будет даром?'],[
-    option('food','Купить окорок',{gold:-3,food:5},'Фома клянётся, что это свинина.'),
+  merchant: ({names:[,driver]}) => event('Меняла в кустах','gold','Торговец бежит следом и сбивает цену с каждым шагом. Последнее предложение!', [1,'А на третьем круге будет даром?'],[
+    option('food','Купить окорок',{gold:-3,food:5},`${driver} клянётся, что это свинина.`),
     option('guard','Нанять мечника',{gold:-4,guard:3},'Торговец выхватил саблю. Мечник — он сам.'),
     option('gold','Продать запасы',{food:-3,gold:5},'На этот раз мы наварились на негоцианте.')
   ]),
@@ -2068,13 +2071,13 @@ const cards = {
     option('guard','Настелить щиты',{guard:-2},'Мост теперь на совесть. Мы немного уязвимее.'),
     shot('Вести по краю',{gold:2},{guard:-3},'Нашли кошелёк на перилах!','Щиты уплыли к морю.')
   ],option('road','Время вышло',{guard:-3},'Мост рухнул. Снаряжение унесло течением.')),
-  apple: () => event('Яблочный дождь','food','Хозяин сада дарит всё, что упадёт с дерева. Осталось выбрать дерево.',[2,'Я за то, на котором сидит вор!'],[
-    option('food','Яблоня',{food:4},'Фома уже ставит тесто для пирога.'),
+  apple: ({names:[,driver]}) => event('Яблочный дождь','food','Хозяин сада дарит всё, что упадёт с дерева. Осталось выбрать дерево.',[2,'Я за то, на котором сидит вор!'],[
+    option('food','Яблоня',{food:4},`${driver} уже ставит тесто для пирога.`),
     option('gold','Дуб с вором',{gold:4},'Вор бросил кошелёк и стал изображать сову.')
   ]),
-  fair: () => event('Спор на меткость','bow','Местный чемпион предлагает сбить перо с его шляпы. Ставка — три монеты.',[0,'Не дыши. Он тоже не дышит.'],[
+  fair: ({names:[,,guard]}) => event('Спор на меткость','bow','Местный чемпион предлагает сбить перо с его шляпы. Ставка — три монеты.',[0,'Не дыши. Он тоже не дышит.'],[
     shot('Поспорить',{gold:7},{gold:-3},'Перо взлетело под облака. Толпа ликует!','Чемпион кланяется и забирает ставку.'),
-    option('gold','Сдать шляпу',{gold:2},'Бран сдал свой шлем в аренду мишенью.'),
+    option('gold','Сдать шляпу',{gold:2},`${guard} сдал свой шлем в аренду мишенью.`),
     skip()
   ]),
   cook: () => event('Суп из топора','fire','Старый солдат кашеварит на обочине. В котле торчит лезвие с клеймом королевской стражи.',[1,'А пахнет на удивление вкусно.'],[
@@ -2093,7 +2096,7 @@ const cards = {
     return {...event(['Засада в роще','Чёрные плащи','Разбойный свист','Атаман у ворот'][i],'swords',
       ['Из кустов выскочили грабители.','Банда перекрыла дорогу.','Враги заходят с двух сторон.','Главарь требует весь груз.'][i]+source+' Сила атаки — '+power+'.',
       [[2,'Щиты вверх! Прикрыть колёса!'],[0,'У меня осталась одна стрела.'],[1,'А вот и местный хор…'],[2,'За корован! До конца!']][i],[
-        option('guard','Держать строй',{damage:power-1},'Бран принял главный удар на себя.'),
+        option('guard','Держать строй',{damage:power-1},`${g.names[2]} принял главный удар на себя.`),
         shot('Стрелять',{gold:2},{damage:power},'Прямо в пряжку! Бандиты разбежались.','Стрела мимо! Разбойники напали на обоз.'),
         option('gold','Откупиться',{gold:-(power+1)},'Разбойники пересчитывают дань. Уходим!')
       ],option('swords','Время вышло',{damage:power+1},'Налёт застал нас врасплох.')), danger:true}
@@ -2103,19 +2106,160 @@ const cards = {
 return {cards}
 })();
 const module6=(()=>{
+// Слева направо — лучница, возница и страж.
+const namePools=[
+  ['Ива','Лада','Мира','Злата','Искра','Рада','Яна','Веста','Ольха','Рута','Дана','Заря'],
+  ['Фома','Емеля','Тихон','Макар','Ермолай','Савва','Лука','Федот','Гордей','Прохор','Ерофей','Кузьма'],
+  ['Бран','Ратмир','Борей','Гром','Добрыня','Велес','Богдан','Радим','Тур','Яромир','Сокол','Глеб']
+]
+
+// В пути говорят все трое. У каждого повода своя очередь реплик.
+const comments={
+  road:[
+    [0,'Тихо. Даже у комаров засада.'],
+    [0,'За холмом будто дымок…'],
+    [0,'Я бы тут поставила засаду.'],
+    [0,'Ветер в спину. Люблю так стрелять.'],
+    [0,'Лисий след. А рядом — босой.'],
+    [0,'Сойка кричит. Кто-то её спугнул.'],
+    [0,'На той сосне до сих пор моя стрела.'],
+    [0,'У ручья наберу перьев для стрел.'],
+    [0,'Кто свистнул? Я синицу звала.'],
+    [0,'Вон заяц. Уже третий раз обгоняет!'],
+    [0,'Две колеи. А следов копыт нет…'],
+    [0,'Ветер стих. Слышно, как сыр крошат.'],
+    [1,'Кто скрипит, я или колесо?'],
+    [1,'Но, Булочка! В городе овёс!'],
+    [1,'На постоялом дворе я первый в баню!'],
+    [1,'Колёса круглые, а жизнь чудная.'],
+    [1,'Тише, Булочка. Я тут чай налил.'],
+    [1,'Вот эту яму я ещё с детства знаю.'],
+    [1,'Кто съел сухарь? Я им ось подпёр!'],
+    [1,'Булочка, не вздыхай. Я тоже пешком хочу.'],
+    [1,'Эх, к этой тряске бы бочку сливок!'],
+    [1,'На козлах хорошо. Весь мир едет мимо.'],
+    [1,'Дед тут плутал. И я по старой памяти.'],
+    [1,'Пахнет хлебом. Булочка, ты тоже чуешь?'],
+    [2,'Клянусь, этот дуб нас преследует.'],
+    [2,'Корован грабить? Пусть попробуют!'],
+    [2,'Если что, я прикрою спину.'],
+    [2,'Мой шлем ещё и котелок.'],
+    [2,'Левой, правой… А у коня как?'],
+    [2,'Смена караула! Эх, опять я.'],
+    [2,'Стой! Кто идёт? А, это мы.'],
+    [2,'У меня в сапоге камешек. Уже свой.'],
+    [2,'Где тут расписываются за подвиг?'],
+    [2,'На привале научу вас храпеть стоя.'],
+    [2,'В том кусте двое. Оба длинноухие.'],
+    [2,'Сбился со счёта. Раз, два…']
+  ],
+  cargo:[
+    [1,'Сундуки! Они забрали сундуки!'],
+    [0,'Вижу следы. Волокут по земле.'],
+    [2,'Да как они замок-то сняли?!'],
+    [1,'Эх, лучше бы меня утащили.'],
+    [2,'За каждый сундук с нас спросят!']
+  ],
+  damage:[
+    [2,'Ещё одна вмятина на память.'],
+    [1,'Кто-нибудь видел второй обод?'],
+    [2,'Щит пополам. Считай, два.'],
+    [0,'Из щита хоть стрелы выньте!'],
+    [2,'А я его только начистил…']
+  ],
+  food:[
+    [1,'Наконец-то поедим по-человечески!'],
+    [2,'Объявляю охрану обеда!'],
+    [0,'Чур, я сегодня за костёр.'],
+    [1,'Соль в мешке. Ложки за сапогом.'],
+    [2,'Я свою долю и на ходу съем.'],
+    [1,'Кто первый к котлу, тот и моет!']
+  ],
+  guard:[
+    [2,'Теперь нас с дороги не сдвинуть!'],
+    [0,'Мне бы в щите щёлочку для стрелы.'],
+    [2,'А ну, стукните для пробы!'],
+    [1,'Булочка, мы теперь крепость!'],
+    [2,'Хорошая сталь. По звону слышу.']
+  ],
+  gold:[
+    [0,'Люблю звон монет на рассвете.'],
+    [1,'Вот и на баню наскребли!'],
+    [2,'На зуб пробовать? А то я могу.'],
+    [0,'Поделим поровну. На меня и лук.'],
+    [1,'Под сиденьем ещё есть местечко.'],
+    [0,'Заверни в тряпку. Звенят за версту!'],
+    [2,'С таким кошелём и кистень не нужен.']
+  ],
+  clear:[
+    [2,'Чисто! Едем, пока не передумали.'],
+    [1,'Булочка, теперь можно дышать.'],
+    [0,'За нами никто. Я проверила.'],
+    [2,'Все целы? Тогда шагом марш!']
+  ],
+  find:[
+    [0,'Хороший глаз, командир!'],
+    [1,'Я тут сто раз проезжал и не видал!'],
+    [2,'А я чуть не наступил!'],
+    [0,'А говорили, сороки всё утащили.'],
+    [1,'Клади под сиденье. Я подвинусь.']
+  ]
+}
+
+// Ответы на щелчок по лучнице, вознице и стражу.
+const answers=[
+  [
+    ([archer])=>`Я ${archer}. Хотите, собью яблоко?`,
+    'Тише. Я слушаю, как лес молчит.',
+    'Цельтесь чуть выше. Лук упрямый.',
+    'За перо не тяни, стрела обидится.',
+    'Меня белки учили. Шишками в лоб!',
+    'Видишь ту ветку? А на ней божью коровку?',
+    'Ещё раз так ткнёшь — промахнусь!',
+    'Угадай, сколько пальцев за спиной?',
+    ([,,guard])=>`${guard} храпит. Я под этот звук целюсь.`,
+    'В Медногорске у меня сестра. Кузнец!',
+    'Хочешь научиться свистеть сойкой?',
+    'Стрелы я делаю сама. Держи одну!'
+  ],
+  [
+    ([,driver])=>`Я ${driver}. А это Булочка. Не кусается!`,
+    'Вожжи подержишь? Я бороду заплету.',
+    'Куда едем? Спроси у Булочки.',
+    'Садись поближе. Тут меньше трясёт.',
+    'Угости Булочку. А лучше кучера.',
+    'Чего толкаешься? Тут и без тебя ямы.',
+    'Борода седая от муки. Я пекарем был.',
+    'Скажешь «но» — идёт. Скажешь «на» — летит!',
+    ([archer])=>`${archer} спорит, что обгонит нас пешком.`,
+    'Я и с закрытыми глазами довезу. Ой!',
+    'На козлы по одному! Я уже тут.',
+    'Хочешь песню? У меня их две. И обе про суп.'
+  ],
+  [
+    ([,,guard])=>`${guard} на страже! А вы кто?`,
+    'Пароль? Ладно, по пальцу узнал.',
+    'Пост сдал! Кому? Ну, тебе.',
+    'Перо поправь, раз уж тянешься.',
+    'Под шлемом? Ещё один шлем.',
+    'Копьё держу остриём к неприятностям.',
+    'Не щекочи! У меня доспехи гремят.',
+    'Первое правило караула… Погоди, вспомню.',
+    ([,driver])=>`${driver} велел беречь пироги. Берегу.`,
+    'За мной как за стеной. Только я хожу.',
+    'Кому я кивнул? Вороне. Служили вместе.',
+    'Хочешь щит подержать? А то рука затекла.'
+  ]
+]
+
+return {namePools,comments,answers}
+})();
+const module7=(()=>{
 const {cards} = module5;
+const {namePools,comments,answers} = module6;
 
 const stats={cargo:'Груз',guard:'Защита',food:'Еда',gold:'Золото'}
-const names=['Ива','Фома','Бран']
 const stops=[0,10,20,30,40,50,60,70,80,90,100,110,115,120]
-const chatter=[
-  [0,'Тихо. Даже у комаров засада.'],[1,'Кто скрипит, я или колесо?'],
-  [2,'Клянусь, этот дуб нас преследует.'],[0,'За холмом будто дымок…'],
-  [2,'Корован грабить? Пусть попробуют!'],[1,'Но, Булочка! В городе овёс!'],
-  [0,'Я бы тут поставила засаду.'],[2,'Если что, я прикрою спину.'],
-  [1,'На постоялом дворе я первый в баню!'],[2,'Мой шлем ещё и котелок.'],
-  [0,'Ветер в спину. Люблю так стрелять.'],[1,'Колёса круглые, а жизнь чудная.']
-]
 function shuffle(a,rand){
   for(let i=a.length-1;i>0;i--){
     const j=Math.floor(rand()*(i+1))
@@ -2123,17 +2267,33 @@ function shuffle(a,rand){
   }
   return a
 }
-function create(seed=Date.now()){
+function create(seed=Date.now(),names){
   let n=seed>>>0
   const rand=()=> (n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296
   const bag=shuffle(['merchant','bridge','apple','cook','fair','hunt','toll','dog'],rand)
   const story=rand()<.5?'boy':'shrine'
   const deck=['start',bag.pop(),'raid',story,'fork','route','raid',bag.pop(),'return','raid',bag.pop(),bag.pop(),'raid']
-  return {seed,deck,smallTalk:shuffle([...chatter],rand),step:0,km:0,phase:'event',left:0,
+  const order=lines=>shuffle(lines.map((_,i)=>i),rand)
+  const dialogue={answers:answers.map(order)}
+  for(const topic in comments) dialogue[topic]=order(comments[topic])
+  names??=namePools.map(pool=>pool[Math.floor(rand()*pool.length)])
+  return {seed,deck,names,dialogue,step:0,km:0,phase:'event',left:0,
     cargo:6,guard:3,food:6,gold:8,flags:{},log:[
       {km:0,icon:'cargo',text:'На повозку погрузили 6 сундуков.'},
-      {km:0,icon:'flag',text:'Ива, Фома и Бран вступили в отряд.'}
-    ],talk:cards.start().talk}
+      {km:0,icon:'flag',text:`${names[0]}, ${names[1]} и ${names[2]} вступили в отряд.`}
+    ],talk:cards.start({names}).talk}
+}
+function nextLine(lines,order){
+  const index=order.shift()
+  order.push(index)
+  return lines[index]
+}
+function comment(g,topic){
+  return nextLine(comments[topic],g.dialogue[topic])
+}
+function talkTo(g,who){
+  const line=nextLine(answers[who],g.dialogue.answers[who])
+  g.talk=[who,typeof line==='function'?line(g.names):line]
 }
 function current(g){
   const id=g.deck[g.step]
@@ -2208,12 +2368,9 @@ function resolve(g,o,card){
     echo:[2,'Кажется, там кто-то чихнул.'],
     dog:[1,'Сундук, ко мне! Нет, не тот!']
   }
-  g.talk=reply[o.flag]??(d.cargo?[1,'Сундуки! Они забрали сундуки!']:
-    d.guard<0?[2,'Ещё одна вмятина на память.']:
-    d.food>0?[1,'Наконец-то поедим по-человечески!']:
-    d.guard>0?[2,'Теперь нас с дороги не сдвинуть!']:
-    d.gold>0?[0,'Люблю звон монет на рассвете.']:
-    card.danger?[2,'Чисто! Едем, пока не передумали.']:g.smallTalk[g.step%12])
+  const topic=d.cargo?'cargo':d.guard<0?'damage':d.food>0?'food':
+    d.guard>0?'guard':d.gold>0?'gold':card.danger?'clear':'road'
+  g.talk=reply[o.flag]??comment(g,topic)
   if(!g.cargo){
     g.phase='lost'
     g.talk=[1,'Хоть Булочку не увели…']
@@ -2222,8 +2379,14 @@ function resolve(g,o,card){
 function tick(g,dt,speed=1){
   if(g.phase==='travel'){
     const end=stops[g.step+1]
+    const before=g.km
     g.km=Math.min(end,g.km+dt*speed)
-    if(g.km<end) return
+    if(g.km<end){
+      const crossed=km=>before<km&&g.km>=km
+      if(crossed(2)&&roadside(g)) g.talk=[0,'В траве блестит! Жми на монету!']
+      if(crossed(stops[g.step]+6)&&!roadside(g)) g.talk=comment(g,'road')
+      return
+    }
     g.step++
     if(end===120){
       g.phase='won'
@@ -2273,17 +2436,16 @@ function collect(g){
   g.flags['find'+g.step]=true
   const texts={guard:'В траве нашёлся целый щит!',food:'Корзинка с пирожками. Ещё тёплые!',gold:'Нашли пару монет в придорожной пыли.'}
   apply(g,{[item.kind]:amount},item.kind,texts[item.kind])
-  g.talk=[0,'Хороший глаз, командир!']
   if(Object.keys(g.flags).filter(k=>k.startsWith('find')).length===4){
     apply(g,{gold:4},'gold','Тайная награда гильдии за все четыре находки!')
     g.talk=[2,'Вам бы в королевские следопыты!']
-  }
+  }else g.talk=comment(g,'find')
   return true
 }
 
-return {stats,names,create,current,allowed,delta,target,aim,choose,fire,tick,secret,roadside,collect}
+return {stats,create,talkTo,current,allowed,delta,target,aim,choose,fire,tick,secret,roadside,collect}
 })();
-const module7=(()=>{
+const module8=(()=>{
 // A small two-voice road tune, hoofbeats and cues, synthesized locally.
 let ctx, enabled=true, next=0,beat=0
 const melody=[64,67,71,76,74,71,67,71,69,72,76,79,76,72,69,66,67,71,74,79,78,74,71,67,66,69,71,75,78,75,71,66]
@@ -2328,13 +2490,13 @@ function cue(id){
 
 return {unlock,music,cue}
 })();
-const module8=(()=>{
+const module9=(()=>{
 const {drawLand} = module1;
 const {drawParty} = module2;
 const {flash,drawEffects} = module3;
 const {icon} = module4;
-const {stats,names,create,current,choose,allowed,tick,fire,aim,delta,secret,target,roadside,collect} = module6;
-const {unlock,music,cue} = module7;
+const {stats,create,current,choose,allowed,tick,fire,aim,delta,secret,target,roadside,collect,talkTo} = module7;
+const {unlock,music,cue} = module8;
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
@@ -2346,6 +2508,12 @@ try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(saved?.game?.deck && Array.isArray(saved.game.log)){
     g=saved.game
+    if(!g.names){
+      // В старом журнале уже записаны имена первого состава.
+      g.names=['Ива','Фома','Бран']
+      g.dialogue=create(g.seed).dialogue
+      delete g.smallTalk
+    }
     best=Number(saved.best)||0
     speed=saved.speed
     sound=saved.sound
@@ -2381,7 +2549,7 @@ function updateStock(){
 }
 function say(who,text){
   const bubble=$('bubble')
-  bubble.innerHTML='<b>'+names[who]+' ·<\/b> '+esc(text)
+  bubble.innerHTML='<b>'+esc(g.names[who])+' ·<\/b> '+esc(text)
   const mobile=innerWidth<=560
   const scale=$('world').offsetWidth/$('scene').offsetWidth
   const x=50+([26,50.4,72.5][who]-50)*scale
@@ -2494,8 +2662,8 @@ function modal(id){
   if(!dialog.open) dialog.showModal()
 }
 let horses=0,logos=0
-function restart(seed){
-  g=create(seed)
+function restart(seed,names){
+  g=create(seed,names)
   horses=logos=clock=0
   flash(null,0)
   dialog.close()
@@ -2517,7 +2685,7 @@ document.addEventListener('click',e=>{
     case 'history':case 'expand':return modal('history')
     case 'close':case 'resume':return dialog.close()
     case 'new':return restart()
-    case 'retry':return restart(g.seed)
+    case 'retry':return restart(g.seed,g.names)
     case 'speed':speed=speed===1?2:1;break
     case 'audio':sound=!sound;unlock(sound);break
     default:
@@ -2528,9 +2696,12 @@ document.addEventListener('click',e=>{
         const x=560*(e.clientX-rect.left)/rect.width,y=200*(e.clientY-rect.top)/rect.height
         if(x>313&&x<378&&y>92&&y<162&&++horses>=3) egg('horse')
         if(y>85&&y<168){
-          if(x>121&&x<165) say(0,'Я Ива. Хотите, собью яблоко?')
-          if(x>257&&x<300) say(1,'Я Фома. А это Булочка. Не кусается!')
-          if(x>385&&x<430) say(2,'Бран на страже! А вы кто?')
+          const who=[[121,165],[257,300],[385,430]].findIndex(([left,right])=>x>left&&x<right)
+          if(who>=0){
+            talkTo(g,who)
+            say(...g.talk)
+            save()
+          }
         }
       }
       return
@@ -2561,19 +2732,15 @@ function frame(now){
   last=now
   if(!dialog.open&&!document.hidden){
     const before=g.phase
+    const talk=g.talk
     const seconds=Math.ceil(g.left)
     tick(g,dt,speed)
     if(seconds>1&&seconds<=4&&Math.ceil(g.left)<seconds&&before===g.phase) cue('tick')
     if(before!==g.phase) render(true)
+    else if(talk!==g.talk) say(...g.talk)
     const moving=g.phase==='travel'
     clock+=dt*(moving?speed:1)
     music(moving,danger,speed)
-    if(moving){
-      const distance=g.km-g.result.km
-      const crossed=m=>distance>m && distance-dt*speed<=m
-      if(crossed(2)&&g.step===0&&roadside(g)) say(0,'В траве блестит! Жми на монету!')
-      if(crossed(6)&&!roadside(g)) say(...g.smallTalk[(g.step+4)%12])
-    }
     if(now-drawn>=32){
       const s={time:clock,moving,scroll:g.km*25,progress:g.km/120,danger}
       drawLand(ctx,s)

@@ -196,6 +196,9 @@ dialog::backdrop{background:#130f20bb}
   #scene{height:54vw}
   #bubble{padding:.4em .6em .5em}
 }
+@media(max-width:370px){
+  #bubble{font-size:12px;line-height:1.15;padding:.3em .45em .4em}
+}
 .won .actions,.lost .actions{gap:.7em}
 @media(max-width:1100px){
   .won .action,.lost .action{flex:1;padding:.7em .25em}
@@ -212,7 +215,7 @@ dialog::backdrop{background:#130f20bb}
   .stat small{display:none}
   .value{font-size:16px}
   #route{font-size:13px;padding:.25em .55em .4em}
-  #bubble{max-width:49%;font-size:12px;padding:.32em .5em .45em}
+  #bubble{max-width:49%;font-size:12px;line-height:1.15;padding:.25em .5em .3em}
   #scene,#scene.ambush{height:max(172px,calc(100svh - 209px))}
   #scene #world{left:0;width:100%}
   #desk{grid-template-columns:1fr;gap:12px;padding:9px}

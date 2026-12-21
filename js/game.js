@@ -1,16 +1,8 @@
 import {cards} from './deck.js'
+import {namePools,comments,answers} from './companions.js'
 
 export const stats={cargo:'Груз',guard:'Защита',food:'Еда',gold:'Золото'}
-export const names=['Ива','Фома','Бран']
 const stops=[0,10,20,30,40,50,60,70,80,90,100,110,115,120]
-const chatter=[
-  [0,'Тихо. Даже у комаров засада.'],[1,'Кто скрипит, я или колесо?'],
-  [2,'Клянусь, этот дуб нас преследует.'],[0,'За холмом будто дымок…'],
-  [2,'Корован грабить? Пусть попробуют!'],[1,'Но, Булочка! В городе овёс!'],
-  [0,'Я бы тут поставила засаду.'],[2,'Если что, я прикрою спину.'],
-  [1,'На постоялом дворе я первый в баню!'],[2,'Мой шлем ещё и котелок.'],
-  [0,'Ветер в спину. Люблю так стрелять.'],[1,'Колёса круглые, а жизнь чудная.']
-]
 function shuffle(a,rand){
   for(let i=a.length-1;i>0;i--){
     const j=Math.floor(rand()*(i+1))
@@ -18,17 +10,33 @@ function shuffle(a,rand){
   }
   return a
 }
-export function create(seed=Date.now()){
+export function create(seed=Date.now(),names){
   let n=seed>>>0
   const rand=()=> (n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296
   const bag=shuffle(['merchant','bridge','apple','cook','fair','hunt','toll','dog'],rand)
   const story=rand()<.5?'boy':'shrine'
   const deck=['start',bag.pop(),'raid',story,'fork','route','raid',bag.pop(),'return','raid',bag.pop(),bag.pop(),'raid']
-  return {seed,deck,smallTalk:shuffle([...chatter],rand),step:0,km:0,phase:'event',left:0,
+  const order=lines=>shuffle(lines.map((_,i)=>i),rand)
+  const dialogue={answers:answers.map(order)}
+  for(const topic in comments) dialogue[topic]=order(comments[topic])
+  names??=namePools.map(pool=>pool[Math.floor(rand()*pool.length)])
+  return {seed,deck,names,dialogue,step:0,km:0,phase:'event',left:0,
     cargo:6,guard:3,food:6,gold:8,flags:{},log:[
       {km:0,icon:'cargo',text:'На повозку погрузили 6 сундуков.'},
-      {km:0,icon:'flag',text:'Ива, Фома и Бран вступили в отряд.'}
-    ],talk:cards.start().talk}
+      {km:0,icon:'flag',text:`${names[0]}, ${names[1]} и ${names[2]} вступили в отряд.`}
+    ],talk:cards.start({names}).talk}
+}
+function nextLine(lines,order){
+  const index=order.shift()
+  order.push(index)
+  return lines[index]
+}
+function comment(g,topic){
+  return nextLine(comments[topic],g.dialogue[topic])
+}
+export function talkTo(g,who){
+  const line=nextLine(answers[who],g.dialogue.answers[who])
+  g.talk=[who,typeof line==='function'?line(g.names):line]
 }
 export function current(g){
   const id=g.deck[g.step]
@@ -103,12 +111,9 @@ function resolve(g,o,card){
     echo:[2,'Кажется, там кто-то чихнул.'],
     dog:[1,'Сундук, ко мне! Нет, не тот!']
   }
-  g.talk=reply[o.flag]??(d.cargo?[1,'Сундуки! Они забрали сундуки!']:
-    d.guard<0?[2,'Ещё одна вмятина на память.']:
-    d.food>0?[1,'Наконец-то поедим по-человечески!']:
-    d.guard>0?[2,'Теперь нас с дороги не сдвинуть!']:
-    d.gold>0?[0,'Люблю звон монет на рассвете.']:
-    card.danger?[2,'Чисто! Едем, пока не передумали.']:g.smallTalk[g.step%12])
+  const topic=d.cargo?'cargo':d.guard<0?'damage':d.food>0?'food':
+    d.guard>0?'guard':d.gold>0?'gold':card.danger?'clear':'road'
+  g.talk=reply[o.flag]??comment(g,topic)
   if(!g.cargo){
     g.phase='lost'
     g.talk=[1,'Хоть Булочку не увели…']
@@ -117,8 +122,14 @@ function resolve(g,o,card){
 export function tick(g,dt,speed=1){
   if(g.phase==='travel'){
     const end=stops[g.step+1]
+    const before=g.km
     g.km=Math.min(end,g.km+dt*speed)
-    if(g.km<end) return
+    if(g.km<end){
+      const crossed=km=>before<km&&g.km>=km
+      if(crossed(2)&&roadside(g)) g.talk=[0,'В траве блестит! Жми на монету!']
+      if(crossed(stops[g.step]+6)&&!roadside(g)) g.talk=comment(g,'road')
+      return
+    }
     g.step++
     if(end===120){
       g.phase='won'
@@ -168,10 +179,9 @@ export function collect(g){
   g.flags['find'+g.step]=true
   const texts={guard:'В траве нашёлся целый щит!',food:'Корзинка с пирожками. Ещё тёплые!',gold:'Нашли пару монет в придорожной пыли.'}
   apply(g,{[item.kind]:amount},item.kind,texts[item.kind])
-  g.talk=[0,'Хороший глаз, командир!']
   if(Object.keys(g.flags).filter(k=>k.startsWith('find')).length===4){
     apply(g,{gold:4},'gold','Тайная награда гильдии за все четыре находки!')
     g.talk=[2,'Вам бы в королевские следопыты!']
-  }
+  }else g.talk=comment(g,'find')
   return true
 }

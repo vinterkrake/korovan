@@ -2,7 +2,7 @@ import {drawLand} from '../art/land.js'
 import {drawParty} from '../art/party.js'
 import {flash,drawEffects} from '../art/effects.js'
 import {icon} from '../art/icons.js'
-import {stats,names,create,current,choose,allowed,tick,fire,aim,delta,secret,target,roadside,collect} from './game.js'
+import {stats,create,current,choose,allowed,tick,fire,aim,delta,secret,target,roadside,collect,talkTo} from './game.js'
 import {unlock,music,cue} from './audio.js'
 
 const $=id=>document.getElementById(id)
@@ -15,6 +15,12 @@ try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(saved?.game?.deck && Array.isArray(saved.game.log)){
     g=saved.game
+    if(!g.names){
+      // В старом журнале уже записаны имена первого состава.
+      g.names=['Ива','Фома','Бран']
+      g.dialogue=create(g.seed).dialogue
+      delete g.smallTalk
+    }
     best=Number(saved.best)||0
     speed=saved.speed
     sound=saved.sound
@@ -50,7 +56,7 @@ function updateStock(){
 }
 function say(who,text){
   const bubble=$('bubble')
-  bubble.innerHTML='<b>'+names[who]+' ·<\/b> '+esc(text)
+  bubble.innerHTML='<b>'+esc(g.names[who])+' ·<\/b> '+esc(text)
   const mobile=innerWidth<=560
   const scale=$('world').offsetWidth/$('scene').offsetWidth
   const x=50+([26,50.4,72.5][who]-50)*scale
@@ -163,8 +169,8 @@ function modal(id){
   if(!dialog.open) dialog.showModal()
 }
 let horses=0,logos=0
-function restart(seed){
-  g=create(seed)
+function restart(seed,names){
+  g=create(seed,names)
   horses=logos=clock=0
   flash(null,0)
   dialog.close()
@@ -186,7 +192,7 @@ document.addEventListener('click',e=>{
     case 'history':case 'expand':return modal('history')
     case 'close':case 'resume':return dialog.close()
     case 'new':return restart()
-    case 'retry':return restart(g.seed)
+    case 'retry':return restart(g.seed,g.names)
     case 'speed':speed=speed===1?2:1;break
     case 'audio':sound=!sound;unlock(sound);break
     default:
@@ -197,9 +203,12 @@ document.addEventListener('click',e=>{
         const x=560*(e.clientX-rect.left)/rect.width,y=200*(e.clientY-rect.top)/rect.height
         if(x>313&&x<378&&y>92&&y<162&&++horses>=3) egg('horse')
         if(y>85&&y<168){
-          if(x>121&&x<165) say(0,'Я Ива. Хотите, собью яблоко?')
-          if(x>257&&x<300) say(1,'Я Фома. А это Булочка. Не кусается!')
-          if(x>385&&x<430) say(2,'Бран на страже! А вы кто?')
+          const who=[[121,165],[257,300],[385,430]].findIndex(([left,right])=>x>left&&x<right)
+          if(who>=0){
+            talkTo(g,who)
+            say(...g.talk)
+            save()
+          }
         }
       }
       return
@@ -230,19 +239,15 @@ function frame(now){
   last=now
   if(!dialog.open&&!document.hidden){
     const before=g.phase
+    const talk=g.talk
     const seconds=Math.ceil(g.left)
     tick(g,dt,speed)
     if(seconds>1&&seconds<=4&&Math.ceil(g.left)<seconds&&before===g.phase) cue('tick')
     if(before!==g.phase) render(true)
+    else if(talk!==g.talk) say(...g.talk)
     const moving=g.phase==='travel'
     clock+=dt*(moving?speed:1)
     music(moving,danger,speed)
-    if(moving){
-      const distance=g.km-g.result.km
-      const crossed=m=>distance>m && distance-dt*speed<=m
-      if(crossed(2)&&g.step===0&&roadside(g)) say(0,'В траве блестит! Жми на монету!')
-      if(crossed(6)&&!roadside(g)) say(...g.smallTalk[(g.step+4)%12])
-    }
     if(now-drawn>=32){
       const s={time:clock,moving,scroll:g.km*25,progress:g.km/120,danger}
       drawLand(ctx,s)

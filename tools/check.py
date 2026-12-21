@@ -6,6 +6,14 @@ with Browser() as b:
         b.js(f"document.querySelector('{selector}').click()")
     def snapshot():
         return b.js("JSON.parse(localStorage['korovan-1']).game")
+    def talk(x):
+        return b.js(f"""(()=>{{
+          const world=document.getElementById('world')
+          const rect=world.getBoundingClientRect()
+          world.dispatchEvent(new MouseEvent('click',{{bubbles:true,
+            clientX:rect.left+rect.width*{x}/560,clientY:rect.top+rect.height*.6}}))
+          return document.getElementById('bubble').innerText
+        }})()""")
     def step(seconds):
         b.js(f'advance({seconds})')
     def hit():
@@ -45,6 +53,13 @@ with Browser() as b:
     check('phone',375,730)
     check('horizontal',812,375)
     b.resize(1366,768)
+    names=snapshot()['names']
+    for name,x in zip(names,[144,280,405]):
+        line=talk(x)
+        assert line.startswith(name+' · ') and talk(x)!=line
+    last_line=b.js("document.getElementById('bubble').innerText")
+    reload()
+    assert snapshot()['names']==names and b.js("document.getElementById('bubble').innerText")==last_line
     click('[data-choice="0"]')
     click('#speed')
     step(1)
@@ -87,7 +102,7 @@ with Browser() as b:
     click('#close')
     won=snapshot()
     click('#retry')
-    assert snapshot()['deck']==won['deck'] and snapshot()['km']==0
+    assert snapshot()['deck']==won['deck'] and snapshot()['km']==0 and snapshot()['names']==names
     click('#pause')
     click('#reset')
     click('#new')
