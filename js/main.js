@@ -66,7 +66,7 @@ function say(who,text){
   const scale=$('world').offsetWidth/$('scene').offsetWidth
   const x=50+([26,50.4,72.5][who]-50)*scale
   bubble.style.left=(mobile?[34,50,66]:[27,51,72.5])[who]+'%'
-  bubble.style.bottom=(mobile?55:[51,57,55][who])+'%'
+  bubble.style.bottom=(mobile?55:[55,57,55][who])+'%'
   const offset=(x-parseFloat(bubble.style.left))*$('scene').offsetWidth/100
   bubble.style.setProperty('--tail',Math.min(bubble.offsetWidth/2-18,Math.max(18-bubble.offsetWidth/2,offset))+'px')
 }
