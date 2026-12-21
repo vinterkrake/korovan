@@ -3,6 +3,11 @@ import {namePools,comments,answers} from './companions.js'
 
 export const stats={cargo:'Груз',guard:'Защита',food:'Еда',gold:'Золото'}
 const stops=[0,10,20,30,40,50,60,70,80,90,100,110,115,120]
+// Для всех городов окончания одинаковы — из Липограда, в Липограде.
+const cityNames=[
+  'Липоград','Медногорск','Янтарск','Дубоград','Белояр','Тиходон',
+  'Златобор','Лукоморск','Рябинск','Ладоград','Кедровск','Соколинск'
+]
 function shuffle(a,rand){
   for(let i=a.length-1;i>0;i--){
     const j=Math.floor(rand()*(i+1))
@@ -10,7 +15,7 @@ function shuffle(a,rand){
   }
   return a
 }
-export function create(seed=Date.now(),names){
+export function create(seed=Date.now(),names,cities){
   let n=seed>>>0
   const rand=()=> (n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296
   const bag=shuffle(['merchant','bridge','apple','cook','fair','hunt','toll','dog'],rand)
@@ -19,12 +24,14 @@ export function create(seed=Date.now(),names){
   const order=lines=>shuffle(lines.map((_,i)=>i),rand)
   const dialogue={answers:answers.map(order)}
   for(const topic in comments) dialogue[topic]=order(comments[topic])
-  names??=namePools.map(pool=>pool[Math.floor(rand()*pool.length)])
-  return {seed,deck,names,dialogue,step:0,km:0,phase:'event',left:0,
+  const rolledNames=namePools.map(pool=>pool[Math.floor(rand()*pool.length)])
+  names??=rolledNames
+  cities??=shuffle([...cityNames],rand).slice(0,2)
+  return {seed,deck,names,cities,dialogue,step:0,km:0,phase:'event',left:0,
     cargo:6,guard:3,food:6,gold:8,flags:{},log:[
-      {km:0,icon:'cargo',text:'На повозку погрузили 6 сундуков.'},
+      {km:0,icon:'cargo',text:`Везём 6 сундуков из ${cities[0]}а в ${cities[1]}.`},
       {km:0,icon:'flag',text:`${names[0]}, ${names[1]} и ${names[2]} вступили в отряд.`}
-    ],talk:cards.start({names}).talk}
+    ],talk:cards.start({names,cities}).talk}
 }
 function nextLine(lines,order){
   const index=order.shift()
@@ -36,7 +43,7 @@ function comment(g,topic){
 }
 export function talkTo(g,who){
   const line=nextLine(answers[who],g.dialogue.answers[who])
-  g.talk=[who,typeof line==='function'?line(g.names):line]
+  g.talk=[who,typeof line==='function'?line(g.names,g.cities[1]):line]
 }
 export function current(g){
   const id=g.deck[g.step]
@@ -134,7 +141,7 @@ export function tick(g,dt,speed=1){
     if(end===120){
       g.phase='won'
       g.talk=[2,'Слышите? Это в нашу честь!']
-      apply(g,{},'flag','Корован добрался до Медногорска!')
+      apply(g,{},'flag',`Корован добрался до ${g.cities[1]}а!`)
       return
     }
     if(end%20===0){

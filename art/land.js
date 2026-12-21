@@ -307,7 +307,7 @@ function woods() {
     }
     bluff(x,82,22);
   }
-  // Медногорск и дома на окраине.
+  // Город назначения и дома на окраине.
   for(let i=0;i<17;i++) house(width-200+rand(59),104+rand(9),6+rand(5));
   tower(width-163,74,6,26,true,26);
   city(width-87,26);

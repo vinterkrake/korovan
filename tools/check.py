@@ -6,6 +6,9 @@ with Browser() as b:
         b.js(f"document.querySelector('{selector}').click()")
     def snapshot():
         return b.js("JSON.parse(localStorage['korovan-1']).game")
+    def check_route(cities):
+        assert b.js("['from','to'].map(id=>document.getElementById(id).textContent)")==cities
+        assert cities[1] in b.js("document.title")
     def talk(x):
         return b.js(f"""(()=>{{
           const world=document.getElementById('world')
@@ -54,17 +57,21 @@ with Browser() as b:
     check('horizontal',812,375)
     b.resize(1366,768)
     names=snapshot()['names']
+    cities=snapshot()['cities']
+    check_route(cities)
     for name,x in zip(names,[144,280,405]):
         line=talk(x)
         assert line.startswith(name+' · ') and talk(x)!=line
     last_line=b.js("document.getElementById('bubble').innerText")
     reload()
     assert snapshot()['names']==names and b.js("document.getElementById('bubble').innerText")==last_line
+    check_route(cities)
     click('[data-choice="0"]')
     click('#speed')
     step(1)
     check('travel')
     click('#pause')
+    assert cities[1] in b.js("document.getElementById('modal').innerText")
     step(10)
     click('#resume')
     step(4.1)
@@ -96,23 +103,37 @@ with Browser() as b:
         else: click('.choice:enabled')
         if snapshot()['phase']=='aim': hit();click('#fire')
     assert snapshot()['phase']=='won'
+    assert cities[1] in b.js("document.querySelector('#event h2').innerText")
     check('victory',1280,800)
     click('#history')
     assert b.js("document.querySelectorAll('dialog .row').length")>=19
     click('#close')
     won=snapshot()
     click('#retry')
+    check_route(cities)
     assert snapshot()['deck']==won['deck'] and snapshot()['km']==0 and snapshot()['names']==names
     click('#pause')
     click('#reset')
     click('#new')
     assert snapshot()['seed']!=won['seed']
+    check_route(snapshot()['cities'])
     click('.choice')
     for i in range(11):
         step(25)
         if snapshot()['phase']=='lost': break
     assert snapshot()['phase']=='lost'
     check('defeat',390,844)
+    # Имитируем старое сохранение после автосохранения уходящей страницы.
+    legacy=b.call('Page.addScriptToEvaluateOnNewDocument',source="""
+        const old=JSON.parse(localStorage['korovan-1'])
+        delete old.game.cities
+        localStorage['korovan-1']=JSON.stringify(old)
+    """)
+    reload()
+    b.call('Page.removeScriptToEvaluateOnNewDocument',identifier=legacy['identifier'])
+    check_route(['Липоград','Медногорск'])
+    click('#retry')
+    check_route(['Липоград','Медногорск'])
     for test in ('art','game'):
         b.call('Page.navigate',url=b.base+'/tests/'+test+'.html')
         time.sleep(.8)

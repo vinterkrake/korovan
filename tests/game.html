@@ -6,6 +6,19 @@ const write=s=>document.querySelector('pre').textContent+=s+'\n'
 let checks=0
 function expect(test,message){ if(!test) throw Error(message); checks++ }
 const seen=new Set()
+function checkCities(){
+  const runs=Array.from({length:50},(_,seed)=>create(seed))
+  for(const g of runs){
+    const [from,to]=g.cities
+    expect(from&&to&&from!==to,'Разные города')
+    expect(create(g.seed).cities.join()===g.cities.join(),'Города на том же пути')
+    const start=current(g)
+    expect(start.title==='У ворот '+from+'а'&&start.description.includes('до '+to+'а'),'Города на старте')
+    expect(g.log[0].text.includes(`из ${from}а в ${to}`),'Маршрут в журнале')
+  }
+  for(const i of [0,1]) expect(new Set(runs.map(g=>g.cities[i])).size>1,'Смена города')
+}
+checkCities()
 function checkCompanions(){
   const runs=Array.from({length:20},(_,seed)=>create(seed))
   let g=runs[0]
@@ -24,6 +37,7 @@ function checkCompanions(){
       g=JSON.parse(JSON.stringify(g))
     }
     expect([...lines].some(line=>line.includes(g.names[who])),'Знакомство')
+    if(who===0) expect([...lines].some(line=>line.includes('В '+g.cities[1]+'е')),'Город в реплике лучницы')
   }
   const quiet=create(g.seed)
   talkTo(g,1)
@@ -47,6 +61,7 @@ function run(seed,policy){
   for(let i=0;i<50;i++){
     if(g.phase==='won'||g.phase==='lost'){
       expect((g.phase==='won'&&g.km===120&&g.cargo>0)||(g.phase==='lost'&&!g.cargo),'Концовка')
+      if(g.phase==='won') expect(g.log[0].text.includes('до '+g.cities[1]+'а'),'Прибытие в журнале')
       return g
     }
     if(g.phase==='event'){

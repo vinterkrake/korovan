@@ -15,6 +15,7 @@ try{
   const saved=JSON.parse(localStorage.getItem(key))
   if(saved?.game?.deck && Array.isArray(saved.game.log)){
     g=saved.game
+    g.cities??=['Липоград','Медногорск']
     if(!g.names){
       // В старом журнале уже записаны имена первого состава.
       g.names=['Ива','Фома','Бран']
@@ -31,8 +32,12 @@ function save(){
 }
 
 $('logo').insertAdjacentHTML('afterbegin',icon('wagon'))
-$('from').insertAdjacentHTML('afterbegin',icon('castle'))
-$('to').insertAdjacentHTML('beforeend',icon('castle'))
+function showRoute(){
+  const [from,to]=g.cities
+  document.title='Корован — дорога в '+to
+  $('from').innerHTML=icon('castle')+esc(from)
+  $('to').innerHTML=esc(to)+icon('castle')
+}
 $('expand').innerHTML='<h2>'+icon('book')+'Журнал пути</h2>'+icon('expand')
 $('pause').innerHTML=icon('pause')
 $('close').innerHTML=icon('close')
@@ -114,7 +119,7 @@ function render(chime=false){
     const won=g.phase==='won'
     const score=g.cargo*100+g.guard*10+g.gold*2+g.food
     if(won) best=Math.max(score,best)
-    area.innerHTML=intro(won?'castle':'swords',won?'Добро пожаловать в Медногорск!':'Корован ограблен!',won?'Груз доставлен ('+g.cargo+' из 6). Счёт — '+score+'. Рекорд — '+best+'.':'Разбойники унесли последний сундук. Пройдено '+g.km+' в. из 120.')+'<div class="actions"><button class="action" id="new">Новый поход</button><button class="action" id="retry">Тот же путь</button><button class="action" id="history">Итоги пути</button></div>'
+    area.innerHTML=intro(won?'castle':'swords',won?`Добро пожаловать в ${g.cities[1]}!`:'Корован ограблен!',won?'Груз доставлен ('+g.cargo+' из 6). Счёт — '+score+'. Рекорд — '+best+'.':'Разбойники унесли последний сундук. Пройдено '+g.km+' в. из 120.')+'<div class="actions"><button class="action" id="new">Новый поход</button><button class="action" id="retry">Тот же путь</button><button class="action" id="history">Итоги пути</button></div>'
   }
   if(g.phase==='aim'){
     const {center,radius}=target(g)
@@ -157,7 +162,7 @@ function act(index){
   if(before!==g.phase) render(true)
 }
 function modal(id){
-  const help='<p>Доставьте хотя бы один сундук в Медногорск. Когда грабители заберут последний, поход окончен.</p><p>'+icon('guard')+' Защита принимает удар первой. Остаток урона приходится на груз.</p><p>'+icon('food')+' Раз в 20 вёрст отряд съедает 2 ед. еды. Голод отнимает 2 ед. защиты.</p><p>'+icon('gold')+' Золото пригодится для покупок и откупа.</p><p>В пути нажимайте на блестящие находки в траве. Решайте до конца отсчёта. В бою можно выстрелить, когда метка окажется в зелёной зоне. Ускорение действует только в пути.</p><p>Клавиши 1–3 выбирают действие, пробел ставит игру на паузу или выпускает стрелу. Журнал тоже останавливает время.</p>'
+  const help='<p>Доставьте хотя бы один сундук в '+esc(g.cities[1])+'. Когда грабители заберут последний, поход окончен.</p><p>'+icon('guard')+' Защита принимает удар первой. Остаток урона приходится на груз.</p><p>'+icon('food')+' Раз в 20 вёрст отряд съедает 2 ед. еды. Голод отнимает 2 ед. защиты.</p><p>'+icon('gold')+' Золото пригодится для покупок и откупа.</p><p>В пути нажимайте на блестящие находки в траве. Решайте до конца отсчёта. В бою можно выстрелить, когда метка окажется в зелёной зоне. Ускорение действует только в пути.</p><p>Клавиши 1–3 выбирают действие, пробел ставит игру на паузу или выпускает стрелу. Журнал тоже останавливает время.</p>'
   const pages={
     history:()=>'<h2>Журнал пути</h2>'+history(true),
     pause:()=>'<h2>Пауза</h2><button class="action" id="resume">Продолжить</button><button class="action" id="reset">Начать заново</button>'+help,
@@ -169,8 +174,9 @@ function modal(id){
   if(!dialog.open) dialog.showModal()
 }
 let horses=0,logos=0
-function restart(seed,names){
-  g=create(seed,names)
+function restart(seed,names,cities){
+  g=create(seed,names,cities)
+  showRoute()
   horses=logos=clock=0
   flash(null,0)
   dialog.close()
@@ -192,7 +198,7 @@ document.addEventListener('click',e=>{
     case 'history':case 'expand':return modal('history')
     case 'close':case 'resume':return dialog.close()
     case 'new':return restart()
-    case 'retry':return restart(g.seed,g.names)
+    case 'retry':return restart(g.seed,g.names,g.cities)
     case 'speed':speed=speed===1?2:1;break
     case 'audio':sound=!sound;unlock(sound);break
     default:
@@ -261,5 +267,6 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 controls()
+showRoute()
 render()
 requestAnimationFrame(frame)
